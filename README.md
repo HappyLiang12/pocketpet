@@ -202,13 +202,28 @@ The page requests the Screen Wake Lock when the browser allows it. Over plain HT
 
 ## USB fallback (different networks)
 
-macOS Monterey and later removed Bluetooth PAN/tethering, so Bluetooth is not a fallback on current macOS releases. The same USB method works on Windows (install Android platform-tools and enable USB debugging). When the phone and computer are on different networks, connect the phone by USB with debugging enabled and forward the bridge port:
+macOS Monterey and later removed Bluetooth PAN/tethering, so Bluetooth is not a fallback on current macOS releases. The same USB method works on Windows (install Android platform-tools and enable USB debugging). When the phone and computer are on different networks, connect the phone by USB with debugging enabled. The helper applies the reverse mapping and opens the protected phone page through adb:
+
+```bash
+pocketpet usb          # apply reverse and open the phone page
+pocketpet usb --watch  # foreground: restore after replug or PC Suite adb-server restart
+```
+
+The raw equivalent is still available when adb is already set up:
 
 ```bash
 adb reverse tcp:7788 tcp:7788
 ```
 
-Then open `http://127.0.0.1:7788/?token=...` on the phone (the token is in the `pocketpet up`/`pocketpet run` output, and the `/setup` page repeats the USB command with the configured port). `127.0.0.1` is a secure context, so the Wake Lock can stay active. Pet state is tiny; the USB link is plenty. When no LAN URL exists, `pocketpet up` prints these two USB steps instead of a QR.
+Then open `http://127.0.0.1:7788/?token=...` on the phone (the token is in the `pocketpet up`/`pocketpet run` output, and the `/setup` page repeats the USB command with the configured port). `pocketpet usb` reads the token from the protected config and passes it only to the local adb connection; it never prints the token or URL. `127.0.0.1` is a secure context, so the Wake Lock can stay active. Pet state is tiny; the USB link is plenty. When no LAN URL exists, `pocketpet up` prints these USB steps instead of a QR.
+
+### Corporate networks and USB
+
+- A TLS-inspecting proxy may make `git clone`/tarball fail with a self-signed chain. Export the corporate chain with `openssl s_client -showcerts`, then use a dedicated CA bundle, for example `git -c http.sslCAInfo=/path/chain.pem clone ...`; do not disable TLS verification globally.
+- If `dl.google.com` is blocked, a consenting user can install platform-tools with `winget install Google.PlatformTools --source winget`. The product never installs adb or any package automatically. If `adb` is not on PATH, set `ADB` to its full executable path; `pocketpet usb` checks `ADB` first.
+- Corporate WiFi/client networks can be unable to route to the computer's wired VLAN even when the bridge is on `0.0.0.0` and Windows Firewall is disabled. That is a routing limitation; use USB rather than weakening network policy.
+- `adb reverse` is lost when the cable is replugged or PC Suite restarts its adb server. Run `pocketpet usb` again or keep `pocketpet usb --watch` running in the foreground. The watcher is opt-in, user-level, and has no admin/service/firewall requirement.
+- Hook logs record failures only. `ECONNREFUSED 127.0.0.1:7788` while the bridge is down is expected; after the bridge is up, `/api/state` sessions and the phone are the success signal. Existing hook entries are preserved by `pocketpet init`.
 
 ## Pets
 
@@ -223,6 +238,7 @@ PocketPet scans three local roots in order: `~/.pocketpet/pets`, `~/.codex/pets`
 - `pocketpet up` — first-run setup: config, hooks consent, optional login service, full-size QR, `/setup`
 - `pocketpet service install|uninstall|status` — manage the login item (launchd on macOS, Task Scheduler on Windows)
 - `pocketpet startup install|uninstall|status` — Windows per-user Portable Mode: no admin, no firewall, no `.local`; IP/USB only
+- `pocketpet usb [--watch]` — Android USB: apply `adb reverse` and open the phone page; `--watch` restores it after replug or PC Suite adb-server restart
 - `pocketpet init` — create config and Claude/Qoder hooks (still available for scripted setup)
 - `pocketpet run` — start the bridge in the foreground and print the QR; auto-creates a missing config and reminds you that hooks need `init`
 - `pocketpet doctor` — check config, hooks, pets, port, and on Windows also the config ACL, task, firewall content, live `.local`, and Portable Mode status
@@ -231,14 +247,14 @@ PocketPet scans three local roots in order: `~/.pocketpet/pets`, `~/.codex/pets`
 
 ## Status
 
-Current: M1 + onboarding + Qoder adapter (included; real-app gate NOT RUN) + UIUX foundation + Windows 11/10 support (including Portable Mode). One-command setup (`pocketpet up`), the loopback setup dashboard with Pair/Look/System, launchd (macOS), Task Scheduler (admin), and per-user Startup (Portable Mode) login mechanisms, the Claude Code adapter, a Studio Neutral phone display with a Live/Look/About bottom sheet, host default appearance and pet with per-phone local overrides, the shared Direct Canvas Studio, folded/wide display, Petdex catalog, USB fallback, English/繁體中文/简体中文 UI, and an in-page debug panel. Windows 11 x64 and Windows 10 22H2 x64 are supported Windows hosts; Windows on ARM is untested and not claimed, and Linux remains best-effort without a support promise. The Qoder adapter is included; its real-app gate is NOT RUN. Agent setup and update UI are out of this slice; the updater mechanism is a separate specification. Codex/OpenCode/Pi adapters, pet upload, and making `.local` the default QR host are later milestones. See `docs/superpowers/specs/2026-11-21-pocketpet-design.md`, `docs/superpowers/specs/2026-11-21-pocketpet-uiux-direction-design.md`, and `docs/superpowers/specs/2026-11-23-pocketpet-windows-support-design.md`; real-machine Windows evidence lives in `docs/acceptance/windows-support.md`.
+Current: M1 + onboarding + Qoder adapter (included; real-app gate NOT RUN) + UIUX foundation + Windows 11/10 support (including Portable Mode). One-command setup (`pocketpet up`), the loopback setup dashboard with Pair/Look/System, launchd (macOS), Task Scheduler (admin), and per-user Startup (Portable Mode) login mechanisms, the Claude Code adapter, a Studio Neutral phone display with a Live/Look/About bottom sheet, host default appearance and pet with per-phone local overrides, the shared Direct Canvas Studio, folded/wide display, Petdex catalog, USB fallback with the `pocketpet usb` helper, English/繁體中文/简体中文 UI, and an in-page debug panel. Windows 11 x64 and Windows 10 22H2 x64 are supported Windows hosts; Windows on ARM is untested and not claimed, and Linux remains best-effort without a support promise. The Qoder adapter is included; its real-app gate is NOT RUN. Agent setup and update UI are out of this slice; the updater mechanism is a separate specification. Codex/OpenCode/Pi adapters, pet upload, and making `.local` the default QR host are later milestones. See `docs/superpowers/specs/2026-11-21-pocketpet-design.md`, `docs/superpowers/specs/2026-11-21-pocketpet-uiux-direction-design.md`, and `docs/superpowers/specs/2026-11-23-pocketpet-windows-support-design.md`; real-machine Windows evidence lives in `docs/acceptance/windows-support.md`.
 
 ## Troubleshooting
 
 - `ERR_TOO_MANY_RETRIES` / `ERR_SSL_PROTOCOL_ERROR`: the phone browser is forcing HTTPS (Chrome/Edge “Always use secure connections”), or a VPN/proxy is intercepting. Turn that setting off, try Safari/Firefox, or disable VPN/iCloud Private Relay. The LAN bridge is HTTP-only; local HTTPS/tunnel is a later option.
 - `unauthorized`: you opened the cleaned `/` URL without the token. Scan the QR or use the tokenized URL listed on `/setup`.
 - `Setup page opens on the computer` / `配對頁在電腦上開啟`: `/setup` only opens on the computer running the bridge; phones scan the QR.
-- Can't reach the computer at all: confirm the phone is on the same WiFi/subnet (guest networks and AP isolation block it); otherwise use USB `adb reverse`.
+- Can't reach the computer at all: confirm the phone is on the same WiFi/subnet (guest networks and AP isolation block it); a corporate WiFi may also be unable to route to the computer's wired VLAN. Use USB `pocketpet usb` (or `pocketpet usb --watch`) instead of weakening the firewall/network policy.
 - Windows: `pocketpet service install` was canceled, failed, or its UAC prompt timed out; re-run it from a normal PowerShell and accept the one UAC prompt, or use Portable Mode (`pocketpet startup install`) when no administrator account is available. The retry command is printed by `pocketpet up`.
 - Windows phone access or `.local` fails: check that the network profile is Private (Settings → Network & Internet → Wi-Fi → network properties), that both PocketPet firewall rules pass `pocketpet doctor`, and that the router/VPN does not block multicast. Public/Domain profiles and AP isolation are intentionally not opened; use the IP URL or USB fallback.
 - Windows service does not start at logon: run `pocketpet service status` and `pocketpet doctor`, then inspect `%USERPROFILE%\.pocketpet\logs\bridge.log`. Reinstall with `pocketpet service install`; the task is a per-user logon task and needs an interactive sign-in.

@@ -194,8 +194,19 @@ ${localSection}
       <h3>${copy.usbHeading}</h3>
       <p>${copy.usbBody}</p>
       <div class="command-row">
-        <pre><code>adb reverse tcp:${port} tcp:${port}</code></pre>
+        <pre><code id="pair-usb-reverse-command">adb reverse tcp:${port} tcp:${port}</code></pre>
+        <button type="button" class="button copy-button" data-copy-target="pair-usb-reverse-command">${copy.copyCommand}</button>
       </div>
+      <p>${copy.usbHelperBody}</p>
+      <div class="command-row">
+        <pre><code id="pair-usb-command">pocketpet usb</code></pre>
+        <button type="button" class="button copy-button" data-copy-target="pair-usb-command">${copy.copyCommand}</button>
+      </div>
+      <div class="command-row">
+        <pre><code id="pair-usb-watch-command">pocketpet usb --watch</code></pre>
+        <button type="button" class="button copy-button" data-copy-target="pair-usb-watch-command">${copy.copyCommand}</button>
+      </div>
+      <p class="note">${copy.usbHelperNote}</p>
       <p>${usbOpen}</p>
       <button type="button" class="button copy-button" data-copy-target="pair-usb-url">${copy.copyCommand}</button>
     </section>

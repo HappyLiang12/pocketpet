@@ -31,6 +31,7 @@ PocketPet is a local/LAN tool, not a hosted service.
 - The user Startup folder is user-writable by design. No token, QR, or pairing URL is stored there; the bridge still reads the protected config itself.
 - Portable Mode refuses to install while the Windows service is installed. The service install elevation path fails closed on timeout and points the user at Portable Mode; it does not report a false success or leave a partially installed task.
 - Pairing in Portable Mode uses the IP URL when Windows already permits the bridge, or the USB `adb reverse` path; the token/cookie/`/setup` protections are unchanged.
+- `pocketpet usb` reads the token from the protected config and passes it only to the local adb connection that opens the phone page. It never prints or logs the token or URL, never installs adb automatically, and needs no admin, firewall rule, or network listener beyond the existing loopback bridge. `pocketpet usb --watch` is an opt-in foreground process; it does not start a background service.
 
 ## Reporting a vulnerability
 

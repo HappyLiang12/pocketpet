@@ -69,6 +69,9 @@ const enSetup = {
   usbHeading: "Different Wi-Fi? Use a USB cable",
   usbBody: "Connect the phone to this computer with a USB cable, then run this on the computer:",
   usbOpen: "Then open <code id=\"pair-usb-url\">{usbUrl}</code> on your phone.",
+  usbHelperBody: "Or use the USB helper; it applies the reverse mapping and opens the protected phone page.",
+  usbHelperNote:
+    "<code>pocketpet usb --watch</code> restores the mapping after a replug or PC Suite restarts its adb server.",
   troubleshootHeading: "Phone can't connect?",
   troubleshootRetries:
     "<strong>ERR_TOO_MANY_RETRIES / ERR_SSL_PROTOCOL_ERROR</strong>: Chrome/Edge \u201cAlways use secure connections\u201d or a VPN upgrades <code>http</code> to <code>https</code>. Turn that setting off, or use Safari/Firefox; on iPhone also turn off VPN/iCloud Private Relay.",
@@ -180,6 +183,9 @@ export const setupCopy = {
     usbHeading: "唔同 Wi-Fi？用 USB 線",
     usbBody: "用 USB 線連接手機同此電腦，然後喺電腦執行：",
     usbOpen: "再用手機開 <code id=\"pair-usb-url\">{usbUrl}</code>。",
+    usbHelperBody: "或者用 USB helper：套用 reverse mapping 並開啟受保護嘅手機頁。",
+    usbHelperNote:
+      "<code>pocketpet usb --watch</code> 會喺重新插拔或 PC Suite 重啟 adb server 後恢復映射。",
     troubleshootHeading: "手機連唔到？",
     troubleshootRetries:
       "<strong>ERR_TOO_MANY_RETRIES／ERR_SSL_PROTOCOL_ERROR</strong>：Chrome／Edge 嘅「Always use secure connections（永遠使用安全連線）」或 VPN 會將 <code>http</code> 升級做 <code>https</code>。關閉該設定，或改用 Safari／Firefox；iPhone 亦要關 VPN／iCloud Private Relay。",
@@ -265,6 +271,9 @@ export const setupCopy = {
     usbHeading: "不在同一个 Wi-Fi？用 USB 线",
     usbBody: "用 USB 线连接手机和这台电脑，然后在电脑上执行：",
     usbOpen: "再用手机打开 <code id=\"pair-usb-url\">{usbUrl}</code>。",
+    usbHelperBody: "或者用 USB helper：应用 reverse mapping 并打开受保护的手机页面。",
+    usbHelperNote:
+      "<code>pocketpet usb --watch</code> 会在重新插拔或 PC Suite 重启 adb server 后恢复映射。",
     troubleshootHeading: "手机连接不上？",
     troubleshootRetries:
       "<strong>ERR_TOO_MANY_RETRIES／ERR_SSL_PROTOCOL_ERROR</strong>：Chrome／Edge 的“Always use secure connections（始终使用安全连接）”或 VPN 会把 <code>http</code> 升级为 <code>https</code>。请关闭该设置，或改用 Safari／Firefox；iPhone 还要关闭 VPN／iCloud Private Relay。",
