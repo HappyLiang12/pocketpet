@@ -240,11 +240,7 @@ Disabling the rule instead of deleting it is a diagnostic variant only: the adve
 
 **Result:** NOT RUN (post-merge user test on the Windows 11 x64 machine)
 
-**Evidence:**
-
-```text
-(paste full command log, probe JSON, versions, and reinstall observations)
-```
+**Evidence:** The user's corporate Windows 11 Portable Mode evidence at `25f6da2` is recorded in [windows-portable-mode.md](windows-portable-mode.md). It covers the no-admin Startup/USB path, not the official admin service, firewall, or `.local` gates.
 
 ### 8. Qoder real-app hook observation (NOT RUN)
 

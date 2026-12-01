@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_APPEARANCE } from "../src/appearance.js";
+import type { Lang } from "../src/i18n.js";
 import { setupAssets, setupDeniedHtml, setupPageHtml, unauthorizedHtml } from "../src/setupPage.js";
 
 const base = {
@@ -142,6 +143,27 @@ describe("setupPageHtml", () => {
       expect(html, `id ${lang}`).toContain('id="pair-usb-url"');
       expect(html, `button ${lang}`).toContain('data-copy-target="pair-usb-url"');
       expect(html, `url ${lang}`).toContain("http://127.0.0.1:7788/?token=tok");
+    }
+  });
+
+  it("renders copyable USB helper commands and localized restore guidance", () => {
+    const notes: Array<[Lang, string, string]> = [
+      ["en", "restores", "replug"],
+      ["zh-Hant", "恢復", "重新插拔"],
+      ["zh-Hans", "恢复", "重新插拔"],
+    ];
+    for (const [lang, restoreWord, replugWord] of notes) {
+      const html = setupPageHtml({ ...base, lang });
+      const contains = (value: string, label: string) => expect(html.includes(value), `${lang} ${label}`).toBe(true);
+      contains('id="pair-usb-reverse-command">adb reverse tcp:7788 tcp:7788</code>', "raw command");
+      contains('data-copy-target="pair-usb-reverse-command"', "raw copy");
+      contains('id="pair-usb-command">pocketpet usb</code>', "helper command");
+      contains('data-copy-target="pair-usb-command"', "helper copy");
+      contains('id="pair-usb-watch-command">pocketpet usb --watch</code>', "watch command");
+      contains('data-copy-target="pair-usb-watch-command"', "watch copy");
+      contains(restoreWord, "restore note");
+      contains(replugWord, "replug note");
+      contains("PC Suite", "PC Suite note");
     }
   });
 

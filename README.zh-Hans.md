@@ -167,17 +167,32 @@ Windows 上同一命令由生成的 `bridge-service.ps1` 经隐藏的当前用�
 
 ## USB fallback（不同网络）
 
-macOS Monterey 之后已移除 Bluetooth PAN；Windows 上同样可用下列 USB 方法（需安装 Android platform-tools 并启用 USB 调试）。不同网络时，用 USB 连接手机并在电脑运行：
+macOS Monterey 之后已移除 Bluetooth PAN；Windows 上同样可用下列 USB 方法（需安装 Android platform-tools 并启用 USB 调试）。不同网络时，用 USB 连接手机。helper 会套用 reverse mapping 并通过 adb 打开受保护的手机页面：
+
+```bash
+pocketpet usb          # 套用 reverse 并打开手机页面
+pocketpet usb --watch  # 前台运行；重新插拔或 PC Suite 重启 adb server 后自动恢复
+```
+
+原始等价命令仍可使用：
 
 ```bash
 adb reverse tcp:7788 tcp:7788
 ```
 
-然后在手机打开 `http://127.0.0.1:7788/?token=...`（token 在 `pocketpet up` 输出或 `/setup` 页）。`127.0.0.1` 是安全上下文，Wake Lock 可保持启用。
+然后在手机打开 `http://127.0.0.1:7788/?token=...`（token 在 `pocketpet up` 输出或 `/setup` 页）。`pocketpet usb` 从受保护的 config 读取 token，只传给本地 adb 连接，不会印出 token 或网址。`127.0.0.1` 是安全上下文，Wake Lock 可保持启用。
+
+### 企业网络与 USB
+
+- TLS 检查型企业代理可能令 `git clone`/tarball 出现 self-signed chain。用 `openssl s_client -showcerts` 导出企业 CA chain，再用专用 CA bundle（例如 `git -c http.sslCAInfo=/path/chain.pem clone ...`）；不要全局关闭 TLS 验证。
+- 若 `dl.google.com` 被封，获用户同意的用户可用 `winget install Google.PlatformTools --source winget` 安装 platform-tools。产品本身不会自动安装 adb 或任何 package。若 `adb` 不在 PATH，可将 `ADB` 设为其完整可执行文件路径；`pocketpet usb` 会优先检查 `ADB`。
+- 企业 WiFi/client network 可能无法路由到电脑所在的 wired VLAN，即使 bridge 监听 `0.0.0.0`、Windows Firewall 已关闭；这是路由限制，应使用 USB，不要削弱网络政策。
+- 重新插拔线材或 PC Suite 重启 adb server 后 `adb reverse` 会失效。重新运行 `pocketpet usb`，或在前台运行 `pocketpet usb --watch`。watcher 是 opt-in、user-level，不需要 admin/service/firewall。
+- Hook 日志只记录失败；bridge 未运行时出现 `ECONNREFUSED 127.0.0.1:7788` 是预期。bridge 启动后以 `/api/state` 的 sessions 和手机画面为成功信号；`pocketpet init` 会保留已有 hook 条目。
 
 ## 状态与平台范围
 
-当前：M1 + onboarding + Qoder adapter（已包含；真实 app 验收 NOT RUN）+ UIUX foundation + Windows 11/10 支持（含无需管理员的 Portable Mode）。包含一键设置（`pocketpet up`）、loopback 设置页（Pair/Look/System）、launchd（macOS）、Task Scheduler（管理员）与 per-user Startup（Portable Mode）登录方式、Claude Code 适配器、带 Live/Look/About 底部面板的 Studio Neutral 手机界面、主机默认外观与宠物及每部手机的本地覆盖、共享 Direct Canvas Studio、折叠/展开显示、Petdex 目录、USB fallback、English/繁體中文/简体中文界面和调试面板。
+当前：M1 + onboarding + Qoder adapter（已包含；真实 app 验收 NOT RUN）+ UIUX foundation + Windows 11/10 支持（含无需管理员的 Portable Mode）。包含一键设置（`pocketpet up`）、loopback 设置页（Pair/Look/System）、launchd（macOS）、Task Scheduler（管理员）与 per-user Startup（Portable Mode）登录方式、Claude Code 适配器、带 Live/Look/About 底部面板的 Studio Neutral 手机界面、主机默认外观与宠物及每部手机的本地覆盖、共享 Direct Canvas Studio、折叠/展开显示、Petdex 目录、USB fallback 与 `pocketpet usb` helper、English/繁體中文/简体中文界面和调试面板。
 
 Windows 11 x64 与 Windows 10 22H2 x64 是支持的 Windows 主机；Windows on ARM 未测试且未声明，Linux 仅尽力支持且没有支持承诺。Qoder adapter 已包含；真实 app 验收为 NOT RUN。Agent 设置与更新界面不在本切片内；更新机制是另一份规格。Codex/OpenCode/Pi 适配器、宠物上传，以及把 `.local` 设为默认 QR 主机都是后续里程碑。设计见 `docs/superpowers/specs/2026-11-23-pocketpet-windows-support-design.md`，真实机器验收见 `docs/acceptance/windows-support.md`。
 
@@ -186,7 +201,7 @@ Windows 11 x64 与 Windows 10 22H2 x64 是支持的 Windows 主机；Windows on 
 - `ERR_TOO_MANY_RETRIES` / `ERR_SSL_PROTOCOL_ERROR`：手机浏览器强制 HTTPS（Chrome/Edge「始终使用安全连接」）或 VPN 代理拦截。关闭该设置，改用 Safari/Firefox，或关闭 VPN/iCloud Private Relay。局域网 bridge 只提供 HTTP；本地 HTTPS/tunnel 是后续选项。
 - `unauthorized`：打开了没有 token 的 `/`。扫描 QR，或使用 `/setup` 上列出的带 token 网址。
 - 设置页只在电脑上打开：`/setup` 只在运行 bridge 的电脑上打开；手机扫描 QR。
-- 完全连不上电脑：确认手机与电脑在同一 WiFi/subnet（访客网络与 AP 隔离会阻挡）；否则使用 USB `adb reverse`。
+- 完全连不上电脑：确认手机与电脑在同一 WiFi/subnet（访客网络与 AP 隔离会阻挡）；企业 WiFi 也可能无法路由到电脑的 wired VLAN。请用 USB `pocketpet usb`（或 `pocketpet usb --watch`），不要削弱 firewall/network 政策。
 - Windows 上 `pocketpet service install` 被取消、失败或 UAC 提示超时：在普通 PowerShell 重新运行并接受一次 UAC，或在没有管理员帐户时使用 Portable Mode（`pocketpet startup install`）；`pocketpet up` 会打印重试命令。
 - Windows 上手机或 `.local` 连不上：确认网络配置文件为 Private（设置 → 网络和 Internet → Wi-Fi → 网络属性），`pocketpet doctor` 中两条 PocketPet 防火墙规则通过，路由器/VPN 未阻止 multicast。Public/Domain 网络与 AP 隔离不会自动开放；请使用 IP 或 USB。
 - Windows 登录后服务未启动：运行 `pocketpet service status` 与 `pocketpet doctor`，查看 `%USERPROFILE%\.pocketpet\logs\bridge.log`，再用 `pocketpet service install` 重装。该任务是当前用户的登录任务，需要交互式登录。

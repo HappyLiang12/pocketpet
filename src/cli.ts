@@ -18,6 +18,7 @@ import { platform } from "./platform/index.js";
 import type { Platform, PrivatePaths, ServiceConfig, ServiceManager } from "./platform/types.js";
 import { windowsHookCommand } from "./platform/windows/hooks.js";
 import { installPortableStartup, portableStartupStatus, uninstallPortableStartup } from "./platform/windows/startup.js";
+import { prepareUsbPairing, resolveAdb, UsbError, watchUsbPairing, type UsbDeps } from "./usb.js";
 import { startBridge, type Bridge, type BridgeOptions } from "./server.js";
 
 const HOOK_TIMEOUT_MS = 500;
@@ -373,6 +374,7 @@ type UpOptions = { yes: boolean; noHooks: boolean; noService: boolean; noOpen: b
 const UP_USAGE = "usage: pocketpet up [--yes] [--no-hooks] [--no-service] [--no-open] [--qr-host ip|local]";
 const SERVICE_USAGE = "usage: pocketpet service install|uninstall|status";
 const STARTUP_USAGE = "usage: pocketpet startup install|uninstall|status";
+const USB_USAGE = "usage: pocketpet usb [--watch]";
 
 function parseQrHost(value: string): QrHost | null {
   return value === "ip" || value === "local" ? value : null;
@@ -821,6 +823,84 @@ export async function runStartup(action: string | undefined, deps: StartupDeps =
   return 0;
 }
 
+export type UsbCliDeps = {
+  env?: NodeJS.ProcessEnv;
+  security?: PrivatePaths;
+  healthy?: (port: number) => Promise<boolean>;
+  resolveAdb?: () => string;
+  prepare?: (port: number, token: string, deps: UsbDeps) => Promise<{ opened: boolean }>;
+  watch?: (port: number, token: string, deps: UsbDeps) => Promise<void>;
+};
+
+/** Android USB pairing: reverse the bridge port and open the protected phone page. */
+export async function runUsb(args: string[], deps: UsbCliDeps = {}): Promise<number> {
+  const watch = args.includes("--watch");
+  if (args.some((arg) => arg !== "--watch") || args.filter((arg) => arg === "--watch").length > 1) {
+    console.error(USB_USAGE);
+    return 2;
+  }
+  const home = pocketpetHome();
+  const security = deps.security ?? platform.security;
+  let config: Config;
+  try {
+    config = ensureConfig(home, process.env, security);
+  } catch {
+    console.error(`config unreadable: ${configPath(home)}`);
+    return 1;
+  }
+  if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) {
+    console.error("USB pairing requires a fixed port greater than 0 (1-65535).");
+    return 1;
+  }
+  const healthy = await (deps.healthy ?? bridgeHealthy)(config.port);
+  if (!healthy) {
+    console.error(`Bridge is not healthy on 127.0.0.1:${config.port}. Start pocketpet up or Portable Mode first.`);
+    return 1;
+  }
+  const env = deps.env ?? process.env;
+  let adb: string;
+  try {
+    adb = (deps.resolveAdb ?? (() => resolveAdb({ env })))();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "adb was not found.");
+    return 1;
+  }
+  const usbDeps: UsbDeps = { adb, env };
+  if (watch) {
+    console.log("Watching USB pairing; press Ctrl+C to stop.");
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    try {
+      await (deps.watch ?? watchUsbPairing)(config.port, config.token, {
+        ...usbDeps,
+        signal: controller.signal,
+        onStatus: (message) => console.log(message),
+      });
+      return 0;
+    } catch (error) {
+      console.error(error instanceof UsbError ? error.message : "USB pairing watch stopped unexpectedly.");
+      return 1;
+    } finally {
+      process.removeListener("SIGINT", stop);
+      process.removeListener("SIGTERM", stop);
+    }
+  }
+  try {
+    const result = await (deps.prepare ?? prepareUsbPairing)(config.port, config.token, usbDeps);
+    console.log(
+      result.opened
+        ? "USB pairing ready. The phone page was opened."
+        : "USB reverse mapping applied. Open the phone page from the Setup Pair card.",
+    );
+    return 0;
+  } catch (error) {
+    console.error(error instanceof UsbError ? error.message : "USB pairing failed. Check that adb can access one authorized phone.");
+    return 1;
+  }
+}
+
 async function runServer(args: string[] = []): Promise<number> {
   const serviceMode = args.includes("--service");
   const home = pocketpetHome();
@@ -867,6 +947,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     if (command === "run" || command === undefined) return await runServer(args);
     if (command === "service") return await runService(arg);
     if (command === "startup") return await runStartup(arg);
+    if (command === "usb") return await runUsb(args);
     if (command === "doctor") return await runDoctor();
     if (command === "hook") {
       await runHook(arg ?? "");
@@ -878,7 +959,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     console.error(`pocketpet: ${command ?? "run"} failed`);
     return 1;
   }
-  console.error("usage: pocketpet init | up | run | service <install|uninstall|status> | startup <install|uninstall|status> | doctor | hook claude|qoder");
+  console.error("usage: pocketpet init | up | run | service <install|uninstall|status> | startup <install|uninstall|status> | usb [--watch] | doctor | hook claude|qoder");
   return 2;
 }
 
