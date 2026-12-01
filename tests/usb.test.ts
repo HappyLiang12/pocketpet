@@ -53,7 +53,11 @@ describe("resolveAdb", () => {
     writeFileSync(adb, "adb fixture");
     chmodSync(adb, 0o755);
 
-    expect(resolveAdb({ env: { PATH: dir }, platform: process.platform })).toBe(adb);
+    const resolved = resolveAdb({ env: { PATH: dir }, platform: process.platform });
+    // Windows may return the PATHEXT spelling (adb.EXE) for the same file.
+    expect(process.platform === "win32" ? resolved.toLowerCase() : resolved).toBe(
+      process.platform === "win32" ? adb.toLowerCase() : adb,
+    );
   });
 
   it.each<[NodeJS.Platform, RegExp]>([
